@@ -53,7 +53,8 @@ test('other files can be sent, found again later, and signed out from', async ({
   await expect(sentFiles(page)).toContainText('2 files')
   await sentFiles(page).getByRole('button', { name: files[0]!.name }).click()
   const file = await download(page)
-  expect(file.name).toBe(files[0]!.name)
+  // Playwright's WebKit saves spaces as underscores. The Worker tests check the exact header.
+  expect([files[0]!.name, files[0]!.name.replaceAll(' ', '_')]).toContain(file.name)
   expect(file.bytes.equals(files[0]!.buffer)).toBe(true)
 
   await page.getByRole('button', { name: 'Close' }).click()
