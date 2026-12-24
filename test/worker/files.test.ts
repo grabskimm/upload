@@ -1,14 +1,15 @@
 import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
-import { PART_SIZE } from '../../src/shared/api'
+import { MAX_POSTER_BYTES, PART_SIZE, type ManifestEntry } from '../../src/shared/api'
 import { photoWithLocation } from '../fixtures/photo'
-import { createBatch, createUser, entry, expectError, listFiles, pattern, request, sendFile } from './helpers'
+import { createBatch, createUser, entry, expectError, listFiles, pattern, request, sendFile, type TestUser } from './helpers'
 
 describe('privacy', () => {
   it('needs a session for every API route', async () => {
     for (const [method, path] of [
       ['GET', '/api/files'],
       ['GET', '/api/files/x/preview'],
+      ['PUT', '/api/files/x/poster'],
       ['GET', '/api/files/x/view'],
       ['GET', '/api/files/x/download'],
       ['POST', '/api/batches'],
@@ -66,7 +67,8 @@ describe('privacy', () => {
     expect(objects).toHaveLength(6)
     for (const { key } of objects) {
       expect(key).toMatch(/^jane@gmail\.com\/\d{4}-\d\d-\d\d\/[0-9a-f]{8}-[^/]+$/)
-      expect(key).not.toMatch(/\/\.|[\u0000\u202e\\]/)
+      expect(key).not.toContain('/.')
+      for (const character of ['\u0000', '\u202e', '\\']) expect(key).not.toContain(character)
     }
   })
 })
@@ -94,6 +96,7 @@ describe('the list', () => {
         takenAt: '2024-05-01T10:20:30+03:00',
         latitude: 31.7767,
         longitude: 35.2345,
+        duration: null,
         camera: 'Example Phone 1',
         sentAt: expect.any(Number),
       },
@@ -197,7 +200,7 @@ describe('previews', () => {
       const head = new Uint8Array(await response.arrayBuffer()).slice(8, 12)
       expect(new TextDecoder().decode(head)).toBe('WEBP')
     }
-    expect(await env.UPLOAD.head(`_previews/${id}.webp`)).not.toBeNull()
+    expect(await env.UPLOAD.head(`_previews/${id}`)).not.toBeNull()
     const original = await user.request(`/api/files/${id}/download`)
     expect(new Uint8Array(await original.arrayBuffer())).toEqual(photoWithLocation)
   })
@@ -211,6 +214,39 @@ describe('previews', () => {
       await expectError(await user.request(`/api/files/${id}/preview`), 404, 'not-found')
     }
     expect((await user.request(`/api/files/${damaged}/download`)).status).toBe(200)
+  })
+})
+
+describe('still pictures of videos', () => {
+  const picture = pattern(2000)
+  const start = async (user: TestUser, changes: Partial<ManifestEntry> = {}) => {
+    const [file] = await createBatch(user, [entry({ name: 'IMG_1.mov', type: 'video/quicktime', ...changes })])
+    return file!.id
+  }
+  const sendPoster = (user: TestUser, id: string, body: Uint8Array<ArrayBuffer>, duration = '42') =>
+    user.request(`/api/files/${id}/poster?duration=${duration}`, { method: 'PUT', body })
+
+  it('are shown in the list with the length of the video', async () => {
+    const user = await createUser()
+    const id = await start(user)
+    expect((await sendPoster(user, id, picture)).status).toBe(204)
+    await user.request(`/api/files/${id}/content`, { method: 'PUT', body: pattern(3) })
+
+    expect((await listFiles(user)).files).toMatchObject([{ id, duration: 42 }])
+    const response = await user.request(`/api/files/${id}/preview`)
+    expect(response.headers.get('Content-Type')).toBe('image/jpeg')
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(picture)
+  })
+
+  it('are refused for other files, for other people, and when they are too large', async () => {
+    const user = await createUser()
+    const id = await start(user)
+    await expectError(await sendPoster(user, id, picture, 'long'), 400, 'bad-request')
+    await expectError(await sendPoster(user, id, pattern(MAX_POSTER_BYTES + 1)), 400, 'wrong-length')
+    await expectError(await sendPoster(await createUser('omar@gmail.com'), id, picture), 404, 'not-found')
+    const photo = await start(user, { name: 'IMG_2.jpg', type: 'image/jpeg' })
+    await expectError(await sendPoster(user, photo, picture), 400, 'bad-request')
+    expect((await env.UPLOAD.list()).objects).toEqual([])
   })
 })
 

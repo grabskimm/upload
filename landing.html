@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Send files to {{OWNER}}</title>
+    <meta name="description" content="Send photos, videos and documents to {{OWNER}}." />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/src/styles/landing.css" />
+  </head>
+  <body>
+    <header><span class="wordmark">Upload</span></header>
+    <main>
+      <svg class="motif" viewBox="0 0 340 96" aria-hidden="true">
+        <defs>
+          <clipPath id="tile"><rect width="64" height="64" rx="16" /></clipPath>
+        </defs>
+        <g transform="translate(6 20) rotate(-6 32 32)">
+          <rect width="64" height="64" rx="16" fill="#e6e9f0" />
+          <path d="M18 22h20M18 32h28M18 42h24" stroke="#8b93a7" stroke-width="4" stroke-linecap="round" />
+        </g>
+        <g transform="translate(57 14)">
+          <rect x="-3" y="-3" width="70" height="70" rx="19" fill="#fff" />
+          <g clip-path="url(#tile)">
+            <rect width="64" height="64" fill="#dcd9ff" />
+            <path d="M0 46c14-14 24-14 34-6s18 8 30-4v28H0z" fill="#b9b3fb" />
+          </g>
+          <path d="M27 21l15 10-15 10z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round" />
+        </g>
+        <g transform="translate(108 20) rotate(5 32 32)">
+          <rect x="-3" y="-3" width="70" height="70" rx="19" fill="#fff" />
+          <g clip-path="url(#tile)">
+            <rect width="64" height="64" fill="#c5e6ff" />
+            <circle cx="45" cy="20" r="7" fill="#fff" />
+            <path d="M-4 56l22-24 14 14 10-9 26 24v10H-4z" fill="#5ab0f2" />
+          </g>
+        </g>
+        <path d="M194 50h50" stroke="#c3c8d2" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 9" />
+        <path
+          d="M244 42l9 8-9 8"
+          fill="none"
+          stroke="#9aa1b0"
+          stroke-width="3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <circle cx="300" cy="50" r="32" fill="#2f5bff" />
+        <text x="300" y="60" text-anchor="middle" font-size="28" font-weight="600" fill="#fff">{{INITIAL}}</text>
+      </svg>
+      <h1>Send files to {{OWNER}}</h1>
+      <p class="intro">Photos, videos and documents, straight from your phone or computer.</p>
+      <p class="problem" role="alert">{{PROBLEM}}</p>
+      <a class="google" href="/auth/login">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+          <path
+            fill="#EA4335"
+            d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+          />
+          <path
+            fill="#4285F4"
+            d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+          />
+          <path
+            fill="#FBBC05"
+            d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+          />
+          <path
+            fill="#34A853"
+            d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+          />
+        </svg>
+        <span>Continue with Google</span>
+      </a>
+      <p class="private">Only you and {{OWNER}} can see what you send.</p>
+    </main>
+  </body>
+</html>

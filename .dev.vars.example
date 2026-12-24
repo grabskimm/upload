@@ -1,0 +1,3 @@
+# For running on your own computer. Copy this file to .dev.vars, which git ignores.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

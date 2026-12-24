@@ -1,5 +1,6 @@
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
 import { defineConfig } from 'vitest/config'
+import { TEST_SETTINGS } from './test/fixtures/settings'
 
 export default defineConfig({
   test: {
@@ -10,9 +11,8 @@ export default defineConfig({
             wrangler: { configPath: './wrangler.toml' },
             miniflare: {
               bindings: {
+                ...TEST_SETTINGS,
                 TEST_MIGRATIONS: await readD1Migrations('./migrations'),
-                GOOGLE_CLIENT_ID: 'test-client',
-                GOOGLE_CLIENT_SECRET: 'test-secret',
               },
             },
           })),

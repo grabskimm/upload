@@ -1,7 +1,8 @@
 import { Hono, type Context } from 'hono'
-import { PART_SIZE, partCount, partLength } from '../shared/api'
+import { MAX_POSTER_BYTES, PART_SIZE, partCount, partLength } from '../shared/api'
 import type { AppEnv, Env, User } from './env'
 import { ApiError } from './errors'
+import { previewKey } from './names'
 
 interface PendingFile {
   id: string
@@ -92,6 +93,22 @@ async function forgetParts(env: Env, file: PendingFile, uploadId: string): Promi
 const restart = () => new ApiError(409, 'restart', 'This upload expired and has to start again.')
 
 export const uploads = new Hono<AppEnv>()
+  /** A still picture of a video, taken in the browser. Sent before the video, so the list can show it at once. */
+  .put('/:id/poster', async (c) => {
+    const file = await findFile(c.env, c.get('user'), c.req.param('id'))
+    const duration = Number(c.req.query('duration') || NaN)
+    const length = Number(c.req.header('Content-Length') || NaN)
+    if (!file.content_type.startsWith('video/') || !Number.isInteger(duration) || duration < 0) {
+      throw new ApiError(400, 'bad-request', 'Only videos have a still picture.')
+    }
+    if (!(length > 0 && length <= MAX_POSTER_BYTES)) {
+      throw new ApiError(400, 'wrong-length', 'The still picture has the wrong size.')
+    }
+    await c.env.UPLOAD.put(previewKey(file.id), streamBody(c, length), { httpMetadata: { contentType: 'image/jpeg' } })
+    await c.env.UPLOAD_DB.prepare('UPDATE files SET duration = ? WHERE id = ?').bind(duration, file.id).run()
+    return c.body(null, 204)
+  })
+
   /** A file of up to PART_SIZE, in one request. */
   .put('/:id/content', async (c) => {
     const file = await findFile(c.env, c.get('user'), c.req.param('id'))

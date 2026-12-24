@@ -48,7 +48,8 @@ export const PAGE_HEADERS: Record<string, string> = {
     "style-src 'self'",
     "font-src 'self'",
     "img-src 'self'",
-    "media-src 'self'",
+    // blob: lets the page take a still picture from a video before it is sent.
+    "media-src 'self' blob:",
     "connect-src 'self'",
     "manifest-src 'self'",
     "form-action 'self'",

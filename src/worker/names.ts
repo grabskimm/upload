@@ -31,7 +31,7 @@ export function objectKey(folder: string, id: string, name: string, now: Date): 
   return `${folder}/${now.toISOString().slice(0, 10)}/${id.slice(0, 8)}-${safeFileName(name)}`
 }
 
-export const previewKey = (id: string) => `_previews/${id}.webp`
+export const previewKey = (id: string) => `_previews/${id}`
 
 const TYPES_BY_EXTENSION: Record<string, string> = {
   jpg: 'image/jpeg',

@@ -32,6 +32,8 @@ CREATE TABLE files (
   latitude REAL,
   longitude REAL,
   camera TEXT,
+  -- Whole seconds. Set together with the still picture of a video.
+  duration INTEGER,
   -- Set while a large file is being sent in parts.
   upload_id TEXT,
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'complete')),

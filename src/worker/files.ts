@@ -104,6 +104,7 @@ interface ListedRow {
   latitude: number | null
   longitude: number | null
   camera: string | null
+  duration: number | null
   completed_at: number
 }
 
@@ -117,6 +118,7 @@ const toSentFile = (row: ListedRow): SentFile => ({
   longitude: row.longitude,
   camera: row.camera,
   sentAt: row.completed_at,
+  duration: row.duration,
 })
 
 export const files = new Hono<AppEnv>()
@@ -129,7 +131,8 @@ export const files = new Hono<AppEnv>()
 
     const list = db
       .prepare(
-        `SELECT id, original_name, size, content_type, taken_at, latitude, longitude, camera, completed_at
+        `SELECT id, original_name, size, content_type, taken_at, latitude, longitude, camera, duration,
+           completed_at
          FROM files
          WHERE user_id = ?1 AND status = 'complete' AND (completed_at, id) < (?2, ?3)
          ORDER BY completed_at DESC, id DESC LIMIT ?4`,
@@ -162,7 +165,7 @@ export const files = new Hono<AppEnv>()
     return new Response(preview, {
       headers: {
         'Cache-Control': 'private, max-age=604800, immutable',
-        'Content-Type': 'image/webp',
+        'Content-Type': stored?.httpMetadata?.contentType ?? 'image/webp',
         'Cross-Origin-Resource-Policy': 'same-origin',
         'X-Content-Type-Options': 'nosniff',
       },

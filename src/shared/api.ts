@@ -4,6 +4,9 @@ export const PART_SIZE = 8 * 1024 * 1024
 /** The largest image Cloudflare Images accepts from a Worker. Larger photos have no preview. */
 export const MAX_PREVIEW_INPUT = 20 * 1000 * 1000
 
+/** The largest still picture of a video that the browser may send. */
+export const MAX_POSTER_BYTES = 500_000
+
 export const partCount = (size: number) => Math.max(1, Math.ceil(size / PART_SIZE))
 
 export const partLength = (size: number, part: number) =>
@@ -52,6 +55,8 @@ export interface SentFile extends PhotoDetails {
   size: number
   type: string
   sentAt: number
+  /** Whole seconds, for videos that have a still picture. */
+  duration: number | null
 }
 
 export interface FilesResponse {
