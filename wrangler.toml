@@ -13,8 +13,9 @@ MAX_FILES_PER_BATCH = "500"
 # 2 GiB for one file, 100 GiB for one person.
 MAX_FILE_BYTES = "2147483648"
 USER_QUOTA_BYTES = "107374182400"
-# Leave empty to let any Google account sign in, or list addresses separated by commas.
-ALLOWED_EMAILS = ""
+# Also covers what the quota doesn't count: empty files, rows in the database and small preview pictures.
+MAX_FILES_PER_USER = "20000"
+# To limit who can sign in, store ALLOWED_EMAILS as a secret, not here. See docs/runbook.md.
 
 [secrets]
 required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]

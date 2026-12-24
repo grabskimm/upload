@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit'
 import type { BatchEntry, BatchResponse, ManifestEntry } from '../shared/api'
 import { limits, type AppEnv, type Env, type User } from './env'
 import { ApiError } from './errors'
-import { contentTypeFor, objectKey } from './names'
+import { contentTypeFor, objectKey, previewKey } from './names'
 
 /** R2 drops unfinished uploads after 7 days, so stop offering to continue them a day earlier. */
 const RESUME_WINDOW_MS = 6 * 24 * 60 * 60 * 1000
@@ -67,14 +67,67 @@ interface KnownFile {
   stored_parts: string
 }
 
-function findKnownFiles(env: Env, user: User, entries: ManifestEntry[]): Promise<D1Result<KnownFile>> {
+/** Enough to keep up, and few enough for one request. The rest waits for the next batch. */
+const CLEAN_UP_AT_ONCE = 100
+
+interface OldUpload {
+  id: string
+  r2_key: string
+  size: number
+  upload_id: string | null
+}
+
+/**
+ * Removes uploads that can no longer be continued, with everything they left in the bucket.
+ * A file that did arrive, but whose request ended before the database was updated, is kept and counted.
+ */
+async function cleanUp(env: Env, user: User, before: number): Promise<void> {
+  const db = env.UPLOAD_DB
+  const { results: old } = await db
+    .prepare(
+      `SELECT id, r2_key, size, upload_id FROM files
+       WHERE user_id = ? AND status = 'pending' AND created_at < ? LIMIT ?`,
+    )
+    .bind(user.id, before, CLEAN_UP_AT_ONCE)
+    .all<OldUpload>()
+  if (old.length === 0) return
+
+  const checked = await Promise.all(old.map(async (file) => ({ file, object: await env.UPLOAD.head(file.r2_key) })))
+  const statements: D1PreparedStatement[] = []
+  const unfinished: OldUpload[] = []
+  for (const { file, object } of checked) {
+    if (object?.size === file.size) {
+      statements.push(
+        db
+          .prepare("UPDATE files SET status = 'complete', completed_at = ?, upload_id = NULL WHERE id = ?")
+          .bind(object.uploaded.getTime(), file.id),
+        db.prepare('DELETE FROM upload_parts WHERE file_id = ?').bind(file.id),
+      )
+    } else {
+      unfinished.push(file)
+      statements.push(db.prepare('DELETE FROM files WHERE id = ?').bind(file.id))
+    }
+  }
+
+  if (unfinished.length > 0) await env.UPLOAD.delete(unfinished.map((file) => previewKey(file.id)))
+  await Promise.all(
+    unfinished.map(async ({ r2_key, upload_id }) => {
+      // R2 may have dropped it already, and drops it by itself after 7 days if this fails.
+      if (upload_id) await env.UPLOAD.resumeMultipartUpload(r2_key, upload_id).abort().catch(() => undefined)
+    }),
+  )
+  await db.batch(statements)
+}
+
+function findKnownFiles(env: Env, user: User, entries: ManifestEntry[], resumableSince: number): Promise<D1Result<KnownFile>> {
   return env.UPLOAD_DB.prepare(
     `SELECT id, fingerprint, size, status,
        (SELECT json_group_array(part_number) FROM upload_parts WHERE file_id = files.id) AS stored_parts
      FROM files
-     WHERE user_id = ?1 AND fingerprint IN (SELECT value FROM json_each(?2))`,
+     WHERE user_id = ?1 AND fingerprint IN (SELECT value FROM json_each(?2))
+       AND (status = 'complete' OR created_at >= ?3)`,
   )
-    .bind(user.id, JSON.stringify([...new Set(entries.map((entry) => entry.fingerprint))]))
+    .bind(user.id, JSON.stringify([...new Set(entries.map((entry) => entry.fingerprint))]), resumableSince)
     .all<KnownFile>()
 }
 
@@ -83,6 +136,7 @@ async function addFiles(env: Env, user: User, files: { id: string; entry: Manife
   if (files.length === 0) return
   const now = new Date()
   const rows = files.map(({ id, entry }) => ({ ...entry, id, key: objectKey(user.folder, id, entry.name, now) }))
+  const { maxFilesPerUser, userQuotaBytes } = limits(env)
   const newBytes = files.reduce((total, { entry }) => total + entry.size, 0)
 
   // One JSON parameter, because D1 allows only 100 parameters in a query.
@@ -93,9 +147,10 @@ async function addFiles(env: Env, user: User, files: { id: string; entry: Manife
        value ->> 'fingerprint', value ->> 'lastModified', value ->> 'takenAt', value ->> 'latitude',
        value ->> 'longitude', value ->> 'camera', ?3
      FROM json_each(?1)
-     WHERE (SELECT COALESCE(SUM(size), 0) FROM files WHERE user_id = ?2) + ?4 <= ?5`,
+     WHERE (SELECT COALESCE(SUM(size), 0) FROM files WHERE user_id = ?2) + ?4 <= ?5
+       AND (SELECT COUNT(*) FROM files WHERE user_id = ?2) + ?6 <= ?7`,
   )
-    .bind(JSON.stringify(rows), user.id, now.getTime(), newBytes, limits(env).userQuotaBytes)
+    .bind(JSON.stringify(rows), user.id, now.getTime(), newBytes, userQuotaBytes, files.length, maxFilesPerUser)
     .run()
   if (meta.changes === 0) {
     throw new ApiError(413, 'quota', 'These files don’t fit in the space you have left.')
@@ -117,11 +172,10 @@ export const batches = new Hono<AppEnv>().post(
     })
     const entries = parseManifest(body, c.env)
 
-    await c.env.UPLOAD_DB.prepare("DELETE FROM files WHERE user_id = ? AND status = 'pending' AND created_at < ?")
-      .bind(user.id, Date.now() - RESUME_WINDOW_MS)
-      .run()
+    const resumableSince = Date.now() - RESUME_WINDOW_MS
+    await cleanUp(c.env, user, resumableSince)
 
-    const known = (await findKnownFiles(c.env, user, entries)).results
+    const known = (await findKnownFiles(c.env, user, entries, resumableSince)).results
     const added: { id: string; entry: ManifestEntry }[] = []
     const files = entries.map((entry): BatchEntry => {
       const isSameFile = (file: KnownFile) => file.fingerprint === entry.fingerprint && file.size === entry.size
