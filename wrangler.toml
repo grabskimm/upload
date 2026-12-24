@@ -1,0 +1,46 @@
+# Everything a fork needs to change is in this file. See "Make it your own" in README.md.
+
+name = "upload"
+main = "src/worker/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[vars]
+# The one person who receives the files. Shown on the landing page and the upload page.
+OWNER_NAME = "Mendel"
+MAX_FILES_PER_BATCH = "500"
+# 2 GiB for one file, 100 GiB for one person.
+MAX_FILE_BYTES = "2147483648"
+USER_QUOTA_BYTES = "107374182400"
+# Leave empty to let any Google account sign in, or list addresses separated by commas.
+ALLOWED_EMAILS = ""
+
+[secrets]
+required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]
+
+[[routes]]
+pattern = "upload.mendelg.tech"
+custom_domain = true
+
+[[r2_buckets]]
+binding = "UPLOAD"
+bucket_name = "upload"
+
+[[d1_databases]]
+binding = "UPLOAD_DB"
+database_id = "ff9d79dd-e56e-427b-b20a-e034d6904049"
+migrations_dir = "migrations"
+
+[images]
+binding = "IMAGES"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+html_handling = "none"
+not_found_handling = "none"
+run_worker_first = ["/", "/app", "/landing.html", "/app.html", "/api/*", "/auth/*"]
+
+[observability]
+enabled = true

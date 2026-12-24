@@ -1,0 +1,428 @@
+@import './base.css';
+
+a {
+  color: var(--accent);
+}
+
+.quiet {
+  font-size: 14px;
+  color: var(--ink-quiet);
+}
+
+.problem {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--bad);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 24px;
+  border: 1px solid var(--button);
+  border-radius: 26px;
+  background: var(--button);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.button-light {
+  border-color: var(--line);
+  background: #fff;
+  color: var(--ink);
+}
+
+.button-small {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+
+@media (hover: hover) {
+  .button:not(:disabled, .button-light):hover {
+    background: var(--button-hover);
+  }
+
+  .button-light:not(:disabled):hover {
+    background: var(--panel);
+  }
+}
+
+/* Header */
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+}
+
+.top button {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+@media (hover: hover) {
+  .top button:hover {
+    color: var(--ink);
+  }
+}
+
+main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 12px 20px 64px;
+}
+
+.owner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.owner h1 {
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* Choosing files */
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+  padding: 28px 12px;
+  border-radius: 24px;
+  background: var(--panel);
+  text-align: center;
+}
+
+.picker.is-over {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.picker-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.hint {
+  font-size: 14px;
+  color: var(--ink-quiet);
+}
+
+.drop-hint {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .drop-hint {
+    display: inline;
+  }
+}
+
+/* Progress */
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.progress .button {
+  align-self: flex-start;
+}
+
+.progress-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.progress-line .quiet {
+  font-size: 16px;
+}
+
+.progress-title {
+  font-weight: 500;
+}
+
+.bar {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.bar::-webkit-progress-bar {
+  background: var(--track);
+}
+
+.bar::-webkit-progress-value {
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+.bar::-moz-progress-bar {
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.notice {
+  font-size: 15px;
+}
+
+.notice summary {
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.notice .button {
+  margin-top: 8px;
+}
+
+.names {
+  max-height: 240px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.names li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+/* Sent files */
+
+.sent {
+  margin-top: 36px;
+}
+
+.sent-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sent h2 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  list-style: none;
+}
+
+@media (min-width: 600px) {
+  .grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #f1f3f6;
+  overflow: hidden;
+  text-align: left;
+}
+
+.tile img {
+  flex: none;
+  width: calc(100% + 24px);
+  height: calc(100% + 24px);
+  margin: -12px;
+  object-fit: cover;
+}
+
+.tile-duration {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 11px;
+  background: rgb(15 17 21 / 90%);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.tile-type {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.tile-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.3;
+  color: #3c4250;
+  overflow-wrap: anywhere;
+}
+
+/* One file */
+
+html:has(.viewer[open]) {
+  overflow: hidden;
+}
+
+.viewer {
+  width: min(640px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  color: inherit;
+}
+
+.viewer::backdrop {
+  background: rgb(15 17 21 / 55%);
+}
+
+.viewer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+
+.viewer-content {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.viewer-content img,
+.viewer-content video {
+  display: block;
+  max-width: 100%;
+  max-height: 60dvh;
+}
+
+.viewer-content audio {
+  width: calc(100% - 32px);
+}
+
+.viewer-fallback {
+  display: grid;
+  gap: 6px;
+  padding: 20px;
+  font-size: 15px;
+  text-align: center;
+}
+
+.viewer-fallback span {
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.viewer h2 {
+  font-size: 18px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.details {
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+}
+
+.details div {
+  display: flex;
+  gap: 12px;
+}
+
+.details dt {
+  flex: none;
+  width: 72px;
+  color: var(--ink-quiet);
+}
+
+.viewer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar::-webkit-progress-value {
+    transition: none;
+  }
+}
