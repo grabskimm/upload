@@ -126,6 +126,8 @@ describe('a small file', () => {
 describe('a large file', () => {
   const large = pattern(PART_SIZE * 2 + 1000)
   const part = (n: number) => large.slice((n - 1) * PART_SIZE, n * PART_SIZE)
+  // toEqual takes seconds for 16 MB, and ran into the time limit on Cloudflare's build machine.
+  const isSame = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((byte, i) => byte === b[i])
 
   async function start(user: Awaited<ReturnType<typeof createUser>>) {
     const file = entry({ name: 'video.mp4', type: 'video/mp4', size: large.byteLength })
@@ -146,7 +148,7 @@ describe('a large file', () => {
     expect(responses.map((response) => response.status)).toEqual([204, 204, 204])
     expect((await upload.put(2)).status).toBe(204)
     expect((await upload.complete()).status).toBe(204)
-    expect(await upload.download()).toEqual(large)
+    expect(isSame(await upload.download(), large)).toBe(true)
   })
 
   it('refuses parts of the wrong length and parts outside the file', async () => {
@@ -178,7 +180,7 @@ describe('a large file', () => {
 
     await upload.put(2)
     await upload.complete()
-    expect(await upload.download()).toEqual(large)
+    expect(isSame(await upload.download(), large)).toBe(true)
   })
 
   it('can be completed twice, even if the first answer was lost before the database was updated', async () => {
@@ -213,6 +215,6 @@ describe('a large file', () => {
     await expectError(await upload.put(2), 409, 'restart')
     await Promise.all([upload.put(1), upload.put(2), upload.put(3)])
     expect((await upload.complete()).status).toBe(204)
-    expect(await upload.download()).toEqual(large)
+    expect(isSame(await upload.download(), large)).toBe(true)
   })
 })
