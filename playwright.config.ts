@@ -9,6 +9,8 @@ export default defineConfig({
   forbidOnly: isCI,
   workers: 2,
   timeout: 60_000,
+  // GitHub's machines are a few times slower than a laptop.
+  expect: { timeout: 15_000 },
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `https://localhost:${PORT}`,

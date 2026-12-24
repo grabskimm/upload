@@ -120,7 +120,7 @@ test.describe('problems on the way', () => {
     })
     await page.route('**/parts/4', (route) => route.abort('connectionreset'))
     await chooseFiles(page, [video], 'photos')
-    await expect(progress(page)).toContainText('85%')
+    await expect(progress(page)).toContainText('85%', { timeout: 60_000 })
     expect(hasFailed).toBe(true)
 
     const newPage = await page.context().newPage()
@@ -133,7 +133,7 @@ test.describe('problems on the way', () => {
       if (part) parts.push(part[1]!)
     })
     await chooseFiles(newPage, [video], 'photos')
-    await expect(progress(newPage)).toContainText('1 file sent')
+    await expect(progress(newPage)).toContainText('1 file sent', { timeout: 60_000 })
     expect(parts).toEqual(['4'])
 
     await sentFiles(newPage).getByRole('button', { name: video.name }).click()
