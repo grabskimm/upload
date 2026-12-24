@@ -31,9 +31,9 @@ Everything that belongs to one installation is in [`wrangler.toml`](wrangler.tom
    | `MAX_FILES_PER_BATCH` | Files at a time. 500 is the tested maximum |
    | `MAX_FILE_BYTES` | Largest file, in bytes |
    | `USER_QUOTA_BYTES` | Space for one person, in bytes |
-   | `ALLOWED_EMAILS` | Empty for everyone, or addresses separated by commas |
+   | `MAX_FILES_PER_USER` | Files one person can have |
 
-   Leave the `binding` names as they are.
+   Leave the `binding` names as they are. Any Google account can sign in, unless you [limit who can](docs/runbook.md#everyday-use).
 4. Follow [the runbook](docs/runbook.md) to set up Google and connect the repository to Cloudflare.
 
 The colours are at the top of [`src/styles/base.css`](src/styles/base.css).

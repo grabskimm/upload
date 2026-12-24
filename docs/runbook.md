@@ -56,7 +56,7 @@ Then go through the [phone checks](device-test.md).
 npx wrangler d1 execute UPLOAD_DB --remote --command "DELETE FROM files WHERE r2_key = 'jane@gmail.com/2026-12-24/1a2b3c4d-IMG_0001.HEIC'"
 ```
 
-**Limit who can sign in.** List the addresses in `ALLOWED_EMAILS` in `wrangler.toml` and push. Everyone else is signed out right away.
+**Limit who can sign in.** Under **Settings > Variables and Secrets** of the Worker, add `ALLOWED_EMAILS` with type **Secret**: the addresses, separated by commas. Everyone else is signed out right away. Delete it to let any Google account in again. Don't put the addresses in `wrangler.toml`, because everyone who can see the repository can read them.
 
 **Watch the cost.** Storage is the main cost, see [R2 pricing](https://developers.cloudflare.com/r2/pricing/). Each new photo also uses one of the monthly free transformations of [Cloudflare Images](https://developers.cloudflare.com/images/pricing/). When those run out, new photos show as plain tiles, and sending still works. The Workers free plan allows 100,000 requests a day.
 

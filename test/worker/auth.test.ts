@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveUser, verifyIdToken } from '../../src/worker/auth'
+import { isAllowed } from '../../src/worker/env'
 import app from '../../src/worker/index'
 import { createUser, ORIGIN, request } from './helpers'
 
@@ -185,6 +186,7 @@ describe('signing in', () => {
       (await app.request(`${ORIGIN}/api/files`, { headers: { Cookie: cookie } }, limited)).status
     expect(await status(jane.cookie)).toBe(200)
     expect(await status(eve.cookie)).toBe(401)
+    expect(isAllowed({ ...env, ALLOWED_EMAILS: undefined }, 'eve@gmail.com')).toBe(true)
   })
 })
 
