@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono'
-import { MAX_PREVIEW_INPUT, type FilesResponse, type SentFile } from '../shared/api'
+import { MAX_PREVIEW_INPUT, type FilesResponse, type Folder, type SentFile } from '../shared/api'
 import type { AppEnv, Env } from './env'
 import { ApiError } from './errors'
 import { contentDisposition, parseRange } from './http'
@@ -125,6 +125,7 @@ export const files = new Hono<AppEnv>()
   .get('/', async (c) => {
     const db = c.env.UPLOAD_DB
     const userId = c.get('user').id
+    const folder = c.req.query('folder') ?? ''
     const cursor = c.req.query('cursor')
     const [, time, id] = /^(\d{1,15})_([0-9a-f-]{36})$/.exec(cursor ?? '') ?? []
     if (cursor && !id) throw new ApiError(400, 'bad-request', 'This page of files doesn’t exist.')
@@ -134,17 +135,27 @@ export const files = new Hono<AppEnv>()
         `SELECT id, original_name, size, content_type, taken_at, latitude, longitude, camera, duration,
            completed_at
          FROM files
-         WHERE user_id = ?1 AND status = 'complete' AND (completed_at, id) < (?2, ?3)
+         WHERE user_id = ?1 AND status = 'complete' AND folder = ?5 AND (completed_at, id) < (?2, ?3)
          ORDER BY completed_at DESC, id DESC LIMIT ?4`,
       )
-      .bind(userId, time ? Number(time) : Number.MAX_SAFE_INTEGER, id ?? '', PAGE_LENGTH + 1)
+      .bind(userId, time ? Number(time) : Number.MAX_SAFE_INTEGER, id ?? '', PAGE_LENGTH + 1, folder)
     const count = db
-      .prepare("SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes FROM files WHERE user_id = ? AND status = 'complete'")
+      .prepare(
+        `SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes
+         FROM files WHERE user_id = ? AND status = 'complete' AND folder = ?`,
+      )
+      .bind(userId, folder)
+    const folderList = db
+      .prepare(
+        `SELECT folder AS name, COUNT(*) AS count
+         FROM files WHERE user_id = ? AND status = 'complete' AND folder > '' GROUP BY folder`,
+      )
       .bind(userId)
 
-    const [rows, totals] = await Promise.all([
+    const [rows, totals, folders] = await Promise.all([
       list.all<ListedRow>(),
       cursor ? null : count.first<{ count: number; bytes: number }>(),
+      cursor ? null : folderList.all<Folder>(),
     ])
     const page = rows.results.slice(0, PAGE_LENGTH)
     const last = page.at(-1)
@@ -153,6 +164,7 @@ export const files = new Hono<AppEnv>()
       files: page.map(toSentFile),
       nextCursor: rows.results.length > PAGE_LENGTH && last ? `${last.completed_at}_${last.id}` : null,
       totals,
+      folders: folders?.results ?? null,
     })
   })
 

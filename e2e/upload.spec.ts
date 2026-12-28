@@ -64,6 +64,45 @@ test('other files can be sent, found again later, and signed out from', async ({
   await expect(page).toHaveURL('/')
 })
 
+test('files can be sent to a folder and found there', async ({ page }) => {
+  await signIn(page, 'folders')
+  await chooseFiles(page, [textFile('loose.txt')])
+  await expect(progress(page)).toContainText('1 file sent')
+
+  await page.getByRole('button', { name: 'New folder' }).click()
+  await page.getByRole('button', { name: 'Create' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Please type a name for the folder.')
+  await page.getByLabel('Folder name').fill('Wedding / 2026')
+  await page.keyboard.press('Enter')
+  const choice = page.getByLabel('Send to folder')
+  await expect(choice).toHaveValue('Wedding _ 2026')
+  await expect(sentFiles(page)).toContainText('Files you send now go into this folder')
+
+  await chooseFiles(page, [textFile('invitation.txt'), textFile('list.txt')])
+  await expect(sentFiles(page)).toContainText('2 files')
+  await expect(sentFiles(page).getByRole('button', { name: 'loose.txt' })).toBeHidden()
+
+  // The folder stays open after a reload, so an interrupted upload goes on in the same place.
+  await page.reload()
+  await expect(choice).toHaveValue('Wedding _ 2026')
+  await expect(sentFiles(page).getByRole('button', { name: 'list.txt' })).toBeVisible()
+
+  await sentFiles(page).getByRole('button', { name: 'Sent', exact: true }).click()
+  await expect(choice).toHaveValue('')
+  await expect(sentFiles(page)).toContainText('3 files')
+  await expect(sentFiles(page).getByRole('button', { name: 'loose.txt' })).toBeVisible()
+  await expect(sentFiles(page).getByRole('button', { name: 'list.txt' })).toBeHidden()
+  await sentFiles(page).getByRole('button', { name: 'Wedding _ 2026 2 files' }).click()
+  await expect(sentFiles(page).getByRole('button', { name: 'invitation.txt' })).toBeVisible()
+
+  // A name that differs only in capitals opens the folder that is there.
+  await choice.selectOption('No folder')
+  await page.getByRole('button', { name: 'New folder' }).click()
+  await page.getByLabel('Folder name').fill('wedding _ 2026')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await expect(choice).toHaveValue('Wedding _ 2026')
+})
+
 test('files that were already sent are skipped, unless they are wanted twice', async ({ page }) => {
   await signIn(page, 'again')
   await chooseFiles(page, [textFile('one.txt')])

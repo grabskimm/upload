@@ -34,6 +34,8 @@ export interface ManifestEntry extends PhotoDetails {
   type: string
   lastModified: number | null
   fingerprint: string
+  /** The sender's folder for this file, or empty for none. */
+  folder: string
   /** Send the file even if the same one was already sent. */
   force?: boolean
 }
@@ -59,11 +61,19 @@ export interface SentFile extends PhotoDetails {
   duration: number | null
 }
 
+export interface Folder {
+  name: string
+  count: number
+}
+
+/** The files directly in one folder, or the files without a folder. */
 export interface FilesResponse {
   files: SentFile[]
   nextCursor: string | null
   /** Sent with the first page only. */
   totals: { count: number; bytes: number } | null
+  /** Every folder that has files. Sent with the first page only. */
+  folders: Folder[] | null
 }
 
 export type ErrorCode =

@@ -58,6 +58,7 @@ export const entry = (changes: Partial<ManifestEntry> = {}): ManifestEntry => ({
   latitude: null,
   longitude: null,
   camera: null,
+  folder: '',
   ...changes,
 })
 
@@ -82,8 +83,8 @@ export async function sendFile(
   return file!.id
 }
 
-export async function listFiles(user: TestUser, cursor?: string) {
-  const response = await user.request(`/api/files${cursor ? `?cursor=${cursor}` : ''}`)
+export async function listFiles(user: TestUser, cursor?: string, folder = '') {
+  const response = await user.request(`/api/files?${new URLSearchParams({ folder, ...(cursor && { cursor }) })}`)
   expect(response.status).toBe(200)
   return response.json<FilesResponse>()
 }
