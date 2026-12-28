@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { BatchEntry, BatchResponse, ManifestEntry } from '../shared/api'
+import { safeFolderName } from '../shared/names'
 import { limits, type AppEnv, type Env, type User } from './env'
 import { ApiError } from './errors'
 import { contentTypeFor, objectKey, previewKey } from './names'
@@ -21,7 +22,7 @@ function coordinate(value: unknown, max: number): number | null {
 /** Photo details are only for display, so anything unexpected is dropped, not refused. */
 function parseEntry(value: unknown, maxFileBytes: number): ManifestEntry {
   if (!isObject(value)) throw badRequest('Each file must be an object.')
-  const { name, size, type, lastModified, fingerprint, takenAt, camera, force } = value
+  const { name, size, type, lastModified, fingerprint, takenAt, camera, folder, force } = value
 
   if (typeof name !== 'string' || !name) throw badRequest('Each file needs a name.')
   if (!Number.isSafeInteger(size) || (size as number) < 0) throw badRequest('Each file needs a size.')
@@ -29,6 +30,9 @@ function parseEntry(value: unknown, maxFileBytes: number): ManifestEntry {
   if (typeof fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(fingerprint)) {
     throw badRequest('Each file needs a fingerprint.')
   }
+
+  // Pages that were opened before folders existed don't send one.
+  if (folder !== undefined && typeof folder !== 'string') throw badRequest('The folder needs a name.')
 
   const latitude = coordinate(value.latitude, 90)
   const longitude = coordinate(value.longitude, 180)
@@ -44,6 +48,7 @@ function parseEntry(value: unknown, maxFileBytes: number): ManifestEntry {
     latitude: hasLocation ? latitude : null,
     longitude: hasLocation ? longitude : null,
     camera: typeof camera === 'string' && camera ? camera.toWellFormed().slice(0, 100) : null,
+    folder: safeFolderName(folder ?? ''),
     force: force === true,
   }
 }
@@ -62,6 +67,7 @@ function parseManifest(body: unknown, env: Env): ManifestEntry[] {
 interface KnownFile {
   id: string
   fingerprint: string
+  folder: string
   size: number
   status: 'pending' | 'complete'
   stored_parts: string
@@ -121,7 +127,7 @@ async function cleanUp(env: Env, user: User, before: number): Promise<void> {
 
 function findKnownFiles(env: Env, user: User, entries: ManifestEntry[], resumableSince: number): Promise<D1Result<KnownFile>> {
   return env.UPLOAD_DB.prepare(
-    `SELECT id, fingerprint, size, status,
+    `SELECT id, fingerprint, folder, size, status,
        (SELECT json_group_array(part_number) FROM upload_parts WHERE file_id = files.id) AS stored_parts
      FROM files
      WHERE user_id = ?1 AND fingerprint IN (SELECT value FROM json_each(?2))
@@ -135,16 +141,16 @@ function findKnownFiles(env: Env, user: User, entries: ManifestEntry[], resumabl
 async function addFiles(env: Env, user: User, files: { id: string; entry: ManifestEntry }[]): Promise<void> {
   if (files.length === 0) return
   const now = new Date()
-  const rows = files.map(({ id, entry }) => ({ ...entry, id, key: objectKey(user.folder, id, entry.name, now) }))
+  const rows = files.map(({ id, entry }) => ({ ...entry, id, key: objectKey(user.folder, entry.folder, id, entry.name, now) }))
   const { maxFilesPerUser, userQuotaBytes } = limits(env)
   const newBytes = files.reduce((total, { entry }) => total + entry.size, 0)
 
   // One JSON parameter, because D1 allows only 100 parameters in a query.
   const { meta } = await env.UPLOAD_DB.prepare(
-    `INSERT INTO files (id, user_id, r2_key, original_name, size, content_type, fingerprint,
+    `INSERT INTO files (id, user_id, r2_key, original_name, size, content_type, fingerprint, folder,
        last_modified, taken_at, latitude, longitude, camera, created_at)
      SELECT value ->> 'id', ?2, value ->> 'key', value ->> 'name', value ->> 'size', value ->> 'type',
-       value ->> 'fingerprint', value ->> 'lastModified', value ->> 'takenAt', value ->> 'latitude',
+       value ->> 'fingerprint', value ->> 'folder', value ->> 'lastModified', value ->> 'takenAt', value ->> 'latitude',
        value ->> 'longitude', value ->> 'camera', ?3
      FROM json_each(?1)
      WHERE (SELECT COALESCE(SUM(size), 0) FROM files WHERE user_id = ?2) + ?4 <= ?5
@@ -178,7 +184,9 @@ export const batches = new Hono<AppEnv>().post(
     const known = (await findKnownFiles(c.env, user, entries, resumableSince)).results
     const added: { id: string; entry: ManifestEntry }[] = []
     const files = entries.map((entry): BatchEntry => {
-      const isSameFile = (file: KnownFile) => file.fingerprint === entry.fingerprint && file.size === entry.size
+      // The same file can be sent to another folder, where it is stored again.
+      const isSameFile = (file: KnownFile) =>
+        file.fingerprint === entry.fingerprint && file.size === entry.size && file.folder === entry.folder
 
       const sent = known.find((file) => file.status === 'complete' && isSameFile(file))
       if (sent && !entry.force) return { id: sent.id, status: 'already-sent', storedParts: [] }

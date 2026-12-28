@@ -112,7 +112,7 @@ export const transport: Transport = {
     }),
 }
 
-export const loadFiles = (cursor: string | null, signal?: AbortSignal) =>
-  requestJson<FilesResponse>(`/api/files${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, { signal })
+export const loadFiles = (folder: string, cursor: string | null, signal?: AbortSignal) =>
+  requestJson<FilesResponse>(`/api/files?${new URLSearchParams({ folder, ...(cursor && { cursor }) })}`, { signal })
 
 export const signOut = () => requestJson('/auth/logout', { method: 'POST' })

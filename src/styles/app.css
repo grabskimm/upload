@@ -158,6 +158,46 @@ main {
   }
 }
 
+/* Choosing a folder */
+
+.folder-choice,
+.folder-form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.folder-form .field {
+  flex: 1 0 100%;
+}
+
+.folder-form .problem {
+  flex-basis: 100%;
+}
+
+.field {
+  width: 220px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background-color: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+select.field {
+  appearance: none;
+  padding-right: 38px;
+  background-image: url('/chevron.svg');
+  background-position: right 16px center;
+  background-repeat: no-repeat;
+}
+
 /* Progress */
 
 .progress {
@@ -255,9 +295,69 @@ main {
 }
 
 .sent h2 {
+  overflow-wrap: anywhere;
   font-size: 20px;
   letter-spacing: -0.02em;
   font-weight: 600;
+}
+
+.sent-title .quiet {
+  flex: none;
+}
+
+.crumb {
+  /* Easy to tap, without making the line taller. */
+  margin: -10px 0;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  color: var(--accent);
+}
+
+.crumb-line {
+  margin: 0 8px;
+  color: var(--ink-quiet);
+}
+
+.folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+  list-style: none;
+}
+
+.folder {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  text-align: left;
+}
+
+.folder svg {
+  margin-bottom: 6px;
+  color: var(--accent);
+}
+
+.folder-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .folder:hover {
+    background: var(--panel);
+  }
 }
 
 .grid {

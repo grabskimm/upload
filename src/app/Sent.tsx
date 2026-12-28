@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import type { FilesResponse, SentFile } from '../shared/api'
+import type { FilesResponse, Folder, SentFile } from '../shared/api'
 import { config } from './config'
 import { clock, count, extension, kindOf, mayHavePreview, previewAddress } from './format'
 import { loadFiles, RequestError } from './transport'
@@ -41,6 +41,31 @@ const PlayIcon = () => (
   </svg>
 )
 
+const FolderIcon = () => (
+  <svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true">
+    <path
+      d="M1 3.5A2.5 2.5 0 0 1 3.5 1h4l2.5 2.5h8.5A2.5 2.5 0 0 1 21 6v8.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 1 14.5z"
+      fill="currentColor"
+    />
+  </svg>
+)
+
+function FolderList({ folders, onOpen }: { folders: Folder[]; onOpen: (folder: string) => void }) {
+  return (
+    <ul className="folders" aria-label="Folders">
+      {folders.map(({ name, count: files }) => (
+        <li key={name}>
+          <button type="button" className="folder" onClick={() => onOpen(name)}>
+            <FolderIcon />
+            <span className="folder-name">{name}</span>
+            <span className="quiet">{files > 0 ? count(files, 'file') : 'Empty'}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** Puts the newest page on top of the files that were already loaded. */
 function withNewest(list: List | null, page: FilesResponse): List {
   const newest = { files: page.files, nextCursor: page.nextCursor, total: page.totals?.count ?? page.files.length }
@@ -51,8 +76,18 @@ function withNewest(list: List | null, page: FilesResponse): List {
   return { ...list, files: [...page.files, ...older], total: newest.total }
 }
 
+interface Props {
+  /** The open folder, or empty for the files without one. Needs a new `key` when it changes. */
+  folder: string
+  folders: Folder[]
+  version: number
+  onOpenFolder: (folder: string) => void
+  onFoldersLoaded: (folders: Folder[]) => void
+  onSignedOut: () => void
+}
+
 /** Newest first. Looks for new files when `version` changes. */
-export function Sent({ version, onSignedOut }: { version: number; onSignedOut: () => void }) {
+export function Sent({ folder, folders, version, onOpenFolder, onFoldersLoaded, onSignedOut }: Props) {
   const [list, setList] = useState<List | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [retries, setRetries] = useState(0)
@@ -65,26 +100,29 @@ export function Sent({ version, onSignedOut }: { version: number; onSignedOut: (
     else setProblem('Your files couldn’t be loaded.')
   })
 
+  const showNewest = useEffectEvent((page: FilesResponse) => {
+    setProblem(null)
+    setList((current) => withNewest(current, page))
+    if (page.folders) onFoldersLoaded(page.folders)
+  })
+
   useEffect(() => {
     const controller = new AbortController()
-    loadFiles(null, controller.signal).then(
-      (page) => {
-        setProblem(null)
-        setList((current) => withNewest(current, page))
-      },
+    loadFiles(folder, null, controller.signal).then(
+      (page) => showNewest(page),
       (error: unknown) => {
         if (!controller.signal.aborted) showProblem(error)
       },
     )
     return () => controller.abort()
-  }, [version, retries])
+  }, [folder, version, retries])
 
   const cursor = list?.nextCursor ?? null
   const loadMore = useEffectEvent(async () => {
     if (!cursor || isLoading) return
     setIsLoading(true)
     try {
-      const page = await loadFiles(cursor)
+      const page = await loadFiles(folder, cursor)
       setList((current) =>
         current?.nextCursor === cursor
           ? { ...current, files: [...current.files, ...page.files], nextCursor: page.nextCursor }
@@ -107,13 +145,37 @@ export function Sent({ version, onSignedOut }: { version: number; onSignedOut: (
     return () => observer.disconnect()
   }, [cursor, isLoading, problem])
 
+  // Outside the folders, this also counts the files in them.
+  const inFolders = folder ? 0 : folders.reduce((sum, { count: files }) => sum + files, 0)
+  const total = (list?.total ?? 0) + inFolders
+
   return (
     <section className="sent" aria-label="Sent files">
       <div className="sent-title">
-        <h2>Sent</h2>
-        {list && list.total > 0 && <span className="quiet">{count(list.total, 'file')}</span>}
+        <h2>
+          {folder ? (
+            <>
+              <button type="button" className="crumb" onClick={() => onOpenFolder('')}>
+                Sent
+              </button>
+              <span className="crumb-line" aria-hidden="true">
+                /
+              </span>
+              {folder}
+            </>
+          ) : (
+            'Sent'
+          )}
+        </h2>
+        {list && total > 0 && <span className="quiet">{count(total, 'file')}</span>}
       </div>
-      {list?.files.length === 0 && <p className="quiet">Files you send from {config.email} will appear here.</p>}
+      {!folder && folders.length > 0 && <FolderList folders={folders} onOpen={onOpenFolder} />}
+      {list?.files.length === 0 && folder && (
+        <p className="quiet">Files you send now go into this folder. It is saved with the first file.</p>
+      )}
+      {list?.files.length === 0 && !folder && folders.length === 0 && (
+        <p className="quiet">Files you send from {config.email} will appear here.</p>
+      )}
       <ul className="grid">
         {list?.files.map((file) => <Tile key={file.id} file={file} onOpen={() => setOpen(file)} />)}
       </ul>

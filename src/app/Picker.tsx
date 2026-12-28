@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { config } from './config'
 import { fileSize } from './format'
 
 interface Props {
   disabled: boolean
   onChoose: (files: File[]) => void
+  /** Shown above the buttons. */
+  children: ReactNode
 }
 
 /** Folders look like files when they are dropped, but can't be read. */
@@ -15,7 +17,7 @@ function droppedFiles(data: DataTransfer): File[] {
     .filter((file) => file !== null)
 }
 
-export function Picker({ disabled, onChoose }: Props) {
+export function Picker({ disabled, onChoose, children }: Props) {
   const photoInput = useRef<HTMLInputElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const [isOver, setIsOver] = useState(false)
@@ -67,6 +69,7 @@ export function Picker({ disabled, onChoose }: Props) {
 
   return (
     <section className={isOver ? 'picker is-over' : 'picker'} aria-label="Choose files">
+      {children}
       <div className="picker-buttons">
         <button type="button" className="button" disabled={disabled} onClick={() => photoInput.current?.click()}>
           Photos and videos

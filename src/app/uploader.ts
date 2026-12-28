@@ -33,7 +33,7 @@ export interface Snapshot {
   locatedPhotos: number
 }
 
-type Check = (file: File) => Promise<Omit<ManifestEntry, 'name' | 'size' | 'type' | 'lastModified' | 'force'>>
+type Check = (file: File) => Promise<Omit<ManifestEntry, 'name' | 'size' | 'type' | 'lastModified' | 'folder' | 'force'>>
 
 /** The browser features the uploader depends on. Tests replace them. */
 export interface Host {
@@ -56,6 +56,8 @@ interface Job {
   item: Item
   id: string | null
   storedParts: number[]
+  /** Chosen when the file was added. Opening another folder later doesn't move it. */
+  folder: string
   force: boolean
   hasCamera: boolean
   hasLocation: boolean
@@ -124,12 +126,16 @@ export class Uploader {
   getSnapshot = () => this.snapshot
 
   /** Adds files. A new batch after a finished one starts a new count. */
-  add(files: File[], { force = false } = {}): void {
+  add(files: File[], folder: string): void {
+    this.addAll(files.map((file) => ({ file, folder })))
+  }
+
+  private addAll(files: { file: File; folder: string }[], { force = false } = {}): void {
     if (this.signedOut || files.length === 0) return
     if (this.snapshot.phase === 'done') this.jobs = []
 
     const tooLarge = (file: File) => file.size > this.options.maxFileBytes
-    const jobs = files.map((file): Job => ({
+    const jobs = files.map(({ file, folder }): Job => ({
       item: {
         key: this.nextKey++,
         file,
@@ -140,6 +146,7 @@ export class Uploader {
       },
       id: null,
       storedParts: [],
+      folder,
       force,
       hasCamera: false,
       hasLocation: false,
@@ -161,10 +168,12 @@ export class Uploader {
 
   /** Sends files again that the server already had. */
   sendAnyway(): void {
-    const files = this.jobs.filter((job) => job.item.status === 'already-sent').map((job) => job.item.file)
+    const files = this.jobs
+      .filter((job) => job.item.status === 'already-sent')
+      .map(({ item, folder }) => ({ file: item.file, folder }))
     this.jobs = this.jobs.filter((job) => job.item.status !== 'already-sent')
     this.notifyNow()
-    this.add(files, { force: true })
+    this.addAll(files, { force: true })
   }
 
   private checkSoon(jobs: Job[]): void {
@@ -197,6 +206,7 @@ export class Uploader {
             size: file.size,
             type: file.type,
             lastModified: file.lastModified || null,
+            folder: job.folder,
             force: job.force,
           },
         })

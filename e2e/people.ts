@@ -1,5 +1,5 @@
 /** Every test signs in as its own person, so that tests can run at the same time. */
-export const PEOPLE = ['photos', 'video', 'files', 'again', 'resume', 'limit', 'signed-out'] as const
+export const PEOPLE = ['photos', 'video', 'files', 'folders', 'again', 'resume', 'limit', 'signed-out'] as const
 export const DEVICES = ['android', 'iphone'] as const
 
 export type Person = (typeof PEOPLE)[number]

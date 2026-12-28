@@ -70,7 +70,7 @@ const statuses = (snapshot: Snapshot) => snapshot.items.map((item) => item.statu
 describe('the uploader', () => {
   it('sends 500 files as one batch, with at most four requests at a time', async () => {
     const { uploader, batches, calls, until, busiest } = setUp()
-    uploader.add(Array.from({ length: 500 }, (_, i) => fakeFile(`IMG_${i}.jpg`)))
+    uploader.add(Array.from({ length: 500 }, (_, i) => fakeFile(`IMG_${i}.jpg`)), '')
     const done = await until('done')
     expect(done).toMatchObject({ sentFiles: 500, sentBytes: 50_000, totalBytes: 50_000 })
     expect(batches.map((batch) => batch.length)).toEqual([500])
@@ -80,7 +80,7 @@ describe('the uploader', () => {
 
   it('sends a large file in parts and then joins them', async () => {
     const { uploader, put, calls, until, busiest } = setUp()
-    uploader.add([fakeFile('video.mp4', PART_SIZE * 9 + 5)])
+    uploader.add([fakeFile('video.mp4', PART_SIZE * 9 + 5)], '')
     const done = await until('done')
     expect(done).toMatchObject({ sentFiles: 1, sentBytes: PART_SIZE * 9 + 5 })
     const sizes = Object.fromEntries(put.mock.calls.map(([url, body]) => [url, body.size]))
@@ -95,7 +95,7 @@ describe('the uploader', () => {
     const { uploader, calls, until } = setUp({
       answer: (_, id) => ({ id, status: 'ready', storedParts: [1, 3] }),
     })
-    uploader.add([fakeFile('video.mp4', PART_SIZE * 4)])
+    uploader.add([fakeFile('video.mp4', PART_SIZE * 4)], '')
     await until('done')
     expect(calls).toEqual(['/api/files/f1/parts/2', '/api/files/f1/parts/4', 'complete f1'])
   })
@@ -103,7 +103,7 @@ describe('the uploader', () => {
   it('retries after a lost connection, waiting longer each time', async () => {
     const { uploader, put, sleep, until } = setUp()
     put.mockRejectedValueOnce(offline()).mockRejectedValueOnce(offline())
-    uploader.add([fakeFile('a.jpg')])
+    uploader.add([fakeFile('a.jpg')], '')
     expect((await until('done')).sentFiles).toBe(1)
     const [first, second] = sleep.mock.calls.map((call) => (call as unknown as [number])[0])
     expect(first).toBeLessThanOrEqual(1000)
@@ -116,7 +116,7 @@ describe('the uploader', () => {
     put.mockImplementation(async (url) => {
       if (broken && url.includes('/f2/')) throw offline()
     })
-    uploader.add([fakeFile('a.jpg'), fakeFile('b.jpg'), fakeFile('c.jpg')])
+    uploader.add([fakeFile('a.jpg'), fakeFile('b.jpg'), fakeFile('c.jpg')], '')
     const done = await until('done')
     expect(statuses(done)).toEqual(['sent', 'failed', 'sent'])
     expect(done.items[1]!.problem).toBe('The connection was lost.')
@@ -135,14 +135,14 @@ describe('the uploader', () => {
       if (++failures > 20) visible = true
       if (failures <= 22) throw offline()
     })
-    uploader.add([fakeFile('a.jpg')])
+    uploader.add([fakeFile('a.jpg')], '')
     expect((await until('done')).sentFiles).toBe(1)
   })
 
   it('doesn’t repeat a request the server refused', async () => {
     const { uploader, put, until } = setUp()
     put.mockRejectedValue(new RequestError('wrong-length', 400, 'The file changed while it was being sent.'))
-    uploader.add([fakeFile('a.jpg')])
+    uploader.add([fakeFile('a.jpg')], '')
     expect((await until('done')).items[0]!.problem).toBe('The file changed while it was being sent.')
     expect(put).toHaveBeenCalledTimes(1)
   })
@@ -152,7 +152,7 @@ describe('the uploader', () => {
       answer: (_, id) => ({ id, status: 'ready', storedParts: [1] }),
     })
     put.mockRejectedValueOnce(new RequestError('restart', 409, 'This upload expired.'))
-    uploader.add([fakeFile('video.mp4', PART_SIZE * 2)])
+    uploader.add([fakeFile('video.mp4', PART_SIZE * 2)], '')
     expect((await until('done')).sentFiles).toBe(1)
     expect(calls).toEqual([
       '/api/files/f1/parts/2',
@@ -165,7 +165,7 @@ describe('the uploader', () => {
   it('stops everything when the session ends', async () => {
     const { uploader, put, calls, until } = setUp()
     put.mockRejectedValue(new RequestError('signed-out', 401, 'Please sign in again.'))
-    uploader.add(Array.from({ length: 50 }, (_, i) => fakeFile(`${i}.jpg`)))
+    uploader.add(Array.from({ length: 50 }, (_, i) => fakeFile(`${i}.jpg`)), '')
     await until('signed-out')
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(calls.length).toBeLessThanOrEqual(3)
@@ -175,7 +175,7 @@ describe('the uploader', () => {
     const { uploader, batches, calls, until } = setUp({
       answer: (entry, id) => ({ id, status: entry.force ? 'ready' : 'already-sent', storedParts: [] }),
     })
-    uploader.add([fakeFile('a.jpg')])
+    uploader.add([fakeFile('a.jpg')], '')
     const done = await until('done')
     expect(statuses(done)).toEqual(['already-sent'])
     expect(done).toMatchObject({ sentFiles: 0, totalBytes: 0 })
@@ -186,9 +186,21 @@ describe('the uploader', () => {
     expect(batches[1]![0]!.force).toBe(true)
   })
 
+  it('keeps each file in the folder it was added to, also when it is sent again', async () => {
+    const { uploader, batches, until } = setUp({
+      answer: (entry, id) => ({ id, status: entry.force ? 'ready' : 'already-sent', storedParts: [] }),
+    })
+    uploader.add([fakeFile('a.jpg')], 'Wedding')
+    uploader.add([fakeFile('b.jpg')], '')
+    await until('done')
+    uploader.sendAnyway()
+    await vi.waitFor(() => expect(statuses(uploader.getSnapshot())).toEqual(['sent', 'sent']))
+    expect(batches.map((batch) => batch.map((entry) => entry.folder))).toEqual([['Wedding'], [''], ['Wedding', '']])
+  })
+
   it('leaves out files over the size limit and sends the rest', async () => {
     const { uploader, batches, until } = setUp()
-    uploader.add([fakeFile('huge.mov', 101 * PART_SIZE), fakeFile('a.jpg')])
+    uploader.add([fakeFile('huge.mov', 101 * PART_SIZE), fakeFile('a.jpg')], '')
     const done = await until('done')
     expect(statuses(done)).toEqual(['failed', 'sent'])
     expect(done.items[0]!.canRetry).toBe(false)
@@ -198,7 +210,7 @@ describe('the uploader', () => {
   it('shows why a batch was refused', async () => {
     const { uploader, transport, until } = setUp()
     vi.mocked(transport.createBatch).mockRejectedValueOnce(new RequestError('quota', 413, 'No space left.'))
-    uploader.add([fakeFile('a.jpg'), fakeFile('b.jpg')])
+    uploader.add([fakeFile('a.jpg'), fakeFile('b.jpg')], '')
     const done = await until('done')
     expect(done.items.map((item) => item.problem)).toEqual(['No space left.', 'No space left.'])
     uploader.retryFailed()
@@ -207,17 +219,17 @@ describe('the uploader', () => {
 
   it('adds a second batch to a running one, and starts a new count after it finishes', async () => {
     const { uploader, until } = setUp()
-    uploader.add([fakeFile('a.jpg')])
-    uploader.add([fakeFile('b.jpg')])
+    uploader.add([fakeFile('a.jpg')], '')
+    uploader.add([fakeFile('b.jpg')], '')
     expect((await until('done')).items).toHaveLength(2)
-    uploader.add([fakeFile('c.jpg')])
+    uploader.add([fakeFile('c.jpg')], '')
     expect(uploader.getSnapshot().items).toHaveLength(1)
     await until('done')
   })
 
   it('counts camera photos that arrived without a location', async () => {
     const { uploader, until } = setUp()
-    uploader.add([fakeFile('IMG_located.jpg'), fakeFile('IMG_2.jpg'), fakeFile('screenshot.png')])
+    uploader.add([fakeFile('IMG_located.jpg'), fakeFile('IMG_2.jpg'), fakeFile('screenshot.png')], '')
     expect(await until('done')).toMatchObject({ cameraPhotos: 2, locatedPhotos: 1 })
   })
 
@@ -225,13 +237,13 @@ describe('the uploader', () => {
     const poster = { image: new Blob(['x']), duration: 42 }
     const makePoster = async (file: File) => (file.name.endsWith('.mov') ? poster : null)
     const { uploader, transport, calls, until } = setUp({ makePoster })
-    uploader.add([fakeFile('a.mov'), fakeFile('b.jpg')])
+    uploader.add([fakeFile('a.mov'), fakeFile('b.jpg')], '')
     await until('done')
     expect(calls.filter((call) => call.includes('f1'))).toEqual(['poster f1', '/api/files/f1/content'])
     expect(calls.filter((call) => call.includes('f2'))).toEqual(['/api/files/f2/content'])
 
     vi.mocked(transport.putPoster).mockRejectedValue(offline())
-    uploader.add([fakeFile('c.mov')])
+    uploader.add([fakeFile('c.mov')], '')
     expect(await until('done')).toMatchObject({ sentFiles: 1 })
   })
 

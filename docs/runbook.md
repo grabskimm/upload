@@ -48,7 +48,7 @@ Then go through the [phone checks](device-test.md).
 
 ## Everyday use
 
-**Find someone's files.** Open **R2 > upload**. The path is `email/date/id-name`, for example `jane@gmail.com/2026-12-24/1a2b3c4d-IMG_0001.HEIC`. The date is the day it was sent, in UTC. The folder `_previews` holds small pictures for the upload page and can be ignored.
+**Find someone's files.** Open **R2 > upload**. The path is `email/date/id-name`, for example `jane@gmail.com/2026-12-24/1a2b3c4d-IMG_0001.HEIC`. If the sender chose a folder, it comes after the email: `jane@gmail.com/Wedding/2026-12-24/1a2b3c4d-IMG_0001.HEIC`. The date is the day it was sent, in UTC. The folder `_previews` holds small pictures for the upload page and can be ignored.
 
 **Remove a file.** Delete it in R2, and then from the list, or the sender still sees it and can't send it again:
 
