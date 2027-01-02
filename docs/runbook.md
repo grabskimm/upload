@@ -48,7 +48,7 @@ Then go through the [phone checks](device-test.md).
 
 ## Everyday use
 
-**Find someone's files.** Open **R2 > upload**. The path is `email/date/id-name`, for example `jane@gmail.com/2026-12-24/1a2b3c4d-IMG_0001.HEIC`. If the sender chose a folder, it comes after the email: `jane@gmail.com/Wedding/2026-12-24/1a2b3c4d-IMG_0001.HEIC`. The date is the day it was sent, in UTC. The folder `_previews` holds small pictures for the upload page and can be ignored.
+**Find someone's files.** Open <https://upload.mendelg.tech/admin> as an [admin](#everyday-use), or open **R2 > upload**. The path is `email/date/id-name`, for example `jane@gmail.com/2026-12-24/1a2b3c4d-IMG_0001.HEIC`. If the sender chose a folder, it comes after the email: `jane@gmail.com/Wedding/2026-12-24/1a2b3c4d-IMG_0001.HEIC`. The date is the day it was sent, in UTC. The folder `_previews` holds small pictures for the upload page and can be ignored.
 
 **Remove a file.** Delete it in R2, and then from the list, or the sender still sees it and can't send it again:
 
@@ -57,6 +57,8 @@ npx wrangler d1 execute UPLOAD_DB --remote --command "DELETE FROM files WHERE r2
 ```
 
 **Limit who can sign in.** Under **Settings > Variables and Secrets** of the Worker, add `ALLOWED_EMAILS` with type **Secret**: the addresses, separated by commas. Everyone else is signed out right away. Delete it to let any Google account in again. Don't put the addresses in `wrangler.toml`, because everyone who can see the repository can read them.
+
+**Choose who can see everyone's files.** In the same place, add `ADMIN_EMAILS` with type **Secret**: the addresses, separated by commas. They get a link **All files** on the upload page, which leads to `/admin` with everyone's folders. They can open and download the files, not change them. They can always sign in, also when `ALLOWED_EMAILS` doesn't have them. Without this secret nobody is an admin. The landing page says that only the sender and the owner can see the files, so add only addresses of the owner.
 
 **Watch the cost.** Storage is the main cost, see [R2 pricing](https://developers.cloudflare.com/r2/pricing/). Each new photo also uses one of the monthly free transformations of [Cloudflare Images](https://developers.cloudflare.com/images/pricing/). When those run out, new photos show as plain tiles, and sending still works. The Workers free plan allows 100,000 requests a day.
 

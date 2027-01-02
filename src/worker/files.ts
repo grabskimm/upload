@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { MAX_PREVIEW_INPUT, type FilesResponse, type Folder, type SentFile } from '../shared/api'
-import type { AppEnv, Env } from './env'
+import { isAdmin, type AppEnv, type Env } from './env'
 import { ApiError } from './errors'
 import { contentDisposition, parseRange } from './http'
 import { previewKey } from './names'
@@ -37,12 +37,14 @@ interface StoredFile {
   content_type: string
 }
 
+/** People can open their own files, and admins can open everyone's. */
 async function findSentFile(c: Context<AppEnv>): Promise<StoredFile> {
+  const user = c.get('user')
   const file = await c.env.UPLOAD_DB.prepare(
     `SELECT r2_key, original_name, size, content_type
-     FROM files WHERE id = ? AND user_id = ? AND status = 'complete'`,
+     FROM files WHERE id = ?1 AND (user_id = ?2 OR ?3) AND status = 'complete'`,
   )
-    .bind(c.req.param('id'), c.get('user').id)
+    .bind(c.req.param('id'), user.id, isAdmin(c.env, user.email) ? 1 : 0)
     .first<StoredFile>()
   if (!file) throw new ApiError(404, 'not-found', 'This file doesn’t exist.')
   return file
@@ -121,52 +123,54 @@ const toSentFile = (row: ListedRow): SentFile => ({
   duration: row.duration,
 })
 
-export const files = new Hono<AppEnv>()
-  .get('/', async (c) => {
-    const db = c.env.UPLOAD_DB
-    const userId = c.get('user').id
-    const folder = c.req.query('folder') ?? ''
-    const cursor = c.req.query('cursor')
-    const [, time, id] = /^(\d{1,15})_([0-9a-f-]{36})$/.exec(cursor ?? '') ?? []
-    if (cursor && !id) throw new ApiError(400, 'bad-request', 'This page of files doesn’t exist.')
+/** One page of a person's files. The caller decides whose files may be listed. */
+export async function listFiles(c: Context<AppEnv>, userId: string): Promise<Response> {
+  const db = c.env.UPLOAD_DB
+  const folder = c.req.query('folder') ?? ''
+  const cursor = c.req.query('cursor')
+  const [, time, id] = /^(\d{1,15})_([0-9a-f-]{36})$/.exec(cursor ?? '') ?? []
+  if (cursor && !id) throw new ApiError(400, 'bad-request', 'This page of files doesn’t exist.')
 
-    const list = db
-      .prepare(
-        `SELECT id, original_name, size, content_type, taken_at, latitude, longitude, camera, duration,
-           completed_at
-         FROM files
-         WHERE user_id = ?1 AND status = 'complete' AND folder = ?5 AND (completed_at, id) < (?2, ?3)
-         ORDER BY completed_at DESC, id DESC LIMIT ?4`,
-      )
-      .bind(userId, time ? Number(time) : Number.MAX_SAFE_INTEGER, id ?? '', PAGE_LENGTH + 1, folder)
-    const count = db
-      .prepare(
-        `SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes
-         FROM files WHERE user_id = ? AND status = 'complete' AND folder = ?`,
-      )
-      .bind(userId, folder)
-    const folderList = db
-      .prepare(
-        `SELECT folder AS name, COUNT(*) AS count
-         FROM files WHERE user_id = ? AND status = 'complete' AND folder > '' GROUP BY folder`,
-      )
-      .bind(userId)
+  const list = db
+    .prepare(
+      `SELECT id, original_name, size, content_type, taken_at, latitude, longitude, camera, duration,
+         completed_at
+       FROM files
+       WHERE user_id = ?1 AND status = 'complete' AND folder = ?5 AND (completed_at, id) < (?2, ?3)
+       ORDER BY completed_at DESC, id DESC LIMIT ?4`,
+    )
+    .bind(userId, time ? Number(time) : Number.MAX_SAFE_INTEGER, id ?? '', PAGE_LENGTH + 1, folder)
+  const count = db
+    .prepare(
+      `SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes
+       FROM files WHERE user_id = ? AND status = 'complete' AND folder = ?`,
+    )
+    .bind(userId, folder)
+  const folderList = db
+    .prepare(
+      `SELECT folder AS name, COUNT(*) AS count
+       FROM files WHERE user_id = ? AND status = 'complete' AND folder > '' GROUP BY folder`,
+    )
+    .bind(userId)
 
-    const [rows, totals, folders] = await Promise.all([
-      list.all<ListedRow>(),
-      cursor ? null : count.first<{ count: number; bytes: number }>(),
-      cursor ? null : folderList.all<Folder>(),
-    ])
-    const page = rows.results.slice(0, PAGE_LENGTH)
-    const last = page.at(-1)
-    c.header('Cache-Control', 'no-store')
-    return c.json<FilesResponse>({
-      files: page.map(toSentFile),
-      nextCursor: rows.results.length > PAGE_LENGTH && last ? `${last.completed_at}_${last.id}` : null,
-      totals,
-      folders: folders?.results ?? null,
-    })
+  const [rows, totals, folders] = await Promise.all([
+    list.all<ListedRow>(),
+    cursor ? null : count.first<{ count: number; bytes: number }>(),
+    cursor ? null : folderList.all<Folder>(),
+  ])
+  const page = rows.results.slice(0, PAGE_LENGTH)
+  const last = page.at(-1)
+  c.header('Cache-Control', 'no-store')
+  return c.json<FilesResponse>({
+    files: page.map(toSentFile),
+    nextCursor: rows.results.length > PAGE_LENGTH && last ? `${last.completed_at}_${last.id}` : null,
+    totals,
+    folders: folders?.results ?? null,
   })
+}
+
+export const files = new Hono<AppEnv>()
+  .get('/', (c) => listFiles(c, c.get('user').id))
 
   .get('/:id/preview', async (c) => {
     const file = await findSentFile(c)

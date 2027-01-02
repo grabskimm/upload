@@ -11,6 +11,8 @@ export interface Env {
   USER_QUOTA_BYTES: string
   /** Optional. A secret, so that the addresses are not in the repository. */
   ALLOWED_EMAILS?: string
+  /** Optional. Who can see everyone's files. A secret, for the same reason. */
+  ADMIN_EMAILS?: string
 
   GOOGLE_CLIENT_ID: string
   GOOGLE_CLIENT_SECRET: string
@@ -37,11 +39,18 @@ export function limits(env: Env) {
   }
 }
 
-/** True for everyone when ALLOWED_EMAILS is empty or not set. */
-export function isAllowed(env: Env, email: string): boolean {
-  const allowed = (env.ALLOWED_EMAILS ?? '')
+const addresses = (list: string | undefined) =>
+  (list ?? '')
     .split(',')
     .map((entry) => entry.trim().toLowerCase())
     .filter(Boolean)
-  return allowed.length === 0 || allowed.includes(email.toLowerCase())
+
+/** True for nobody when ADMIN_EMAILS is empty or not set. */
+export const isAdmin = (env: Env, email: string): boolean =>
+  addresses(env.ADMIN_EMAILS).includes(email.toLowerCase())
+
+/** True for everyone when ALLOWED_EMAILS is empty or not set. Admins can always sign in. */
+export function isAllowed(env: Env, email: string): boolean {
+  const allowed = addresses(env.ALLOWED_EMAILS)
+  return allowed.length === 0 || allowed.includes(email.toLowerCase()) || isAdmin(env, email)
 }

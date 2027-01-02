@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { admin } from './admin'
 import { auth } from './auth'
 import { batches } from './batches'
 import type { AppEnv } from './env'
@@ -23,6 +24,7 @@ app.use('/api/*', requireUser)
 
 app.route('/', pages)
 app.route('/auth', auth)
+app.route('/api/admin', admin)
 app.route('/api/batches', batches)
 app.route('/api/files', uploads)
 app.route('/api/files', files)

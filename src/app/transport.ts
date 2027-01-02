@@ -1,4 +1,4 @@
-import type { BatchResponse, ErrorCode, ErrorResponse, FilesResponse, ManifestEntry } from '../shared/api'
+import type { BatchResponse, ErrorCode, ErrorResponse, FilesResponse, ManifestEntry, PeopleResponse } from '../shared/api'
 
 /** A request that failed. The code is 'network' when no answer came back. */
 export class RequestError extends Error {
@@ -112,7 +112,10 @@ export const transport: Transport = {
     }),
 }
 
-export const loadFiles = (folder: string, cursor: string | null, signal?: AbortSignal) =>
-  requestJson<FilesResponse>(`/api/files?${new URLSearchParams({ folder, ...(cursor && { cursor }) })}`, { signal })
+/** Without a person, these are the files of whoever is signed in. Only admins can ask for someone else's. */
+export const loadFiles = (personId: string | null, folder: string, cursor: string | null, signal?: AbortSignal) =>
+  requestJson<FilesResponse>(`${personId ? `/api/admin/people/${personId}/files` : '/api/files'}?${new URLSearchParams({ folder, ...(cursor && { cursor }) })}`, { signal })
+
+export const loadPeople = (signal: AbortSignal) => requestJson<PeopleResponse>('/api/admin/people', { signal })
 
 export const signOut = () => requestJson('/auth/logout', { method: 'POST' })

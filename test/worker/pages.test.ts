@@ -42,9 +42,19 @@ it('sends each visitor to the right page', async () => {
   expect(config).toEqual({
     ownerName: 'Mendel',
     email: 'jane@gmail.com',
+    isAdmin: false,
     maxFilesPerBatch: 500,
     maxFileBytes: 2 * 1024 ** 3,
   })
+})
+
+it('opens the admin page for admins only', async () => {
+  const admin = await createUser('admin@android.example')
+  const jane = await createUser('jane@gmail.com')
+  const html = await (await get('/admin', admin.cookie)).text()
+  expect(html).toContain('&quot;isAdmin&quot;:true')
+  expect((await get('/admin', jane.cookie)).headers.get('Location')).toBe('/app')
+  expect((await get('/admin')).headers.get('Location')).toBe('/')
 })
 
 it('protects pages from being framed or loading outside code', async () => {

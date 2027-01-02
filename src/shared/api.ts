@@ -16,6 +16,7 @@ export const partLength = (size: number, part: number) =>
 export interface PageConfig {
   ownerName: string
   email: string
+  isAdmin: boolean
   maxFilesPerBatch: number
   maxFileBytes: number
 }
@@ -74,6 +75,18 @@ export interface FilesResponse {
   totals: { count: number; bytes: number } | null
   /** Every folder that has files. Sent with the first page only. */
   folders: Folder[] | null
+}
+
+/** Someone who sent files. Their files without a folder are in a folder with an empty name. */
+export interface Person {
+  id: string
+  email: string
+  folders: Folder[]
+}
+
+/** Only for admins. */
+export interface PeopleResponse {
+  people: Person[]
 }
 
 export type ErrorCode =

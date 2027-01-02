@@ -6,6 +6,7 @@ export const TEST_SETTINGS = {
   MAX_FILES_PER_USER: '2000',
   USER_QUOTA_BYTES: String(100 * 1024 ** 3),
   ALLOWED_EMAILS: '',
+  ADMIN_EMAILS: 'admin@android.example, Admin@iPhone.example',
   GOOGLE_CLIENT_ID: 'test-client',
   GOOGLE_CLIENT_SECRET: 'test-secret',
 }
