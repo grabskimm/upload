@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { photoWithLocation } from '../test/fixtures/photo'
 import { shortVideo } from '../test/fixtures/video'
+import { emailOf } from './people'
 import { chooseFiles, download, progress, sentFiles, signIn, test, type TestFile } from './helpers'
 
 const MB = 1024 * 1024
@@ -101,6 +102,34 @@ test('files can be sent to a folder and found there', async ({ page }) => {
   await page.getByLabel('Folder name').fill('wedding _ 2026')
   await page.getByRole('button', { name: 'Create' }).click()
   await expect(choice).toHaveValue('Wedding _ 2026')
+})
+
+test('an admin finds everyone’s folders, and others don’t', async ({ page }) => {
+  await signIn(page, 'sender')
+  await expect(page.getByRole('link', { name: 'All files' })).toBeHidden()
+  await page.goto('/admin')
+  await expect(page).toHaveURL('/app')
+  await chooseFiles(page, [textFile('loose.txt')])
+  await expect(progress(page)).toContainText('1 file sent')
+  await page.getByRole('button', { name: 'New folder' }).click()
+  await page.getByLabel('Folder name').fill('Wedding')
+  await page.keyboard.press('Enter')
+  await chooseFiles(page, [textFile('invitation.txt')])
+  await expect(sentFiles(page).getByRole('button', { name: 'invitation.txt' })).toBeVisible()
+
+  await signIn(page, 'admin')
+  await page.getByRole('link', { name: 'All files' }).click()
+  const sender = page.getByRole('region', { name: emailOf(test.info().project.name, 'sender') })
+  await expect(sender).toContainText('2 files')
+  await expect(sender.getByRole('button', { name: 'No folder 1 file' })).toBeVisible()
+  await sender.getByRole('button', { name: 'Wedding 1 file' }).click()
+  await sentFiles(page).getByRole('button', { name: 'invitation.txt' }).click()
+  expect((await download(page)).bytes.toString()).toBe('This is invitation.txt')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(sentFiles(page).getByRole('button', { name: 'loose.txt' })).toBeHidden()
+
+  await page.getByRole('button', { name: 'Everyone' }).click()
+  await expect(sender).toBeVisible()
 })
 
 test('files that were already sent are skipped, unless they are wanted twice', async ({ page }) => {

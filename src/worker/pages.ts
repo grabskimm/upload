@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono'
 import type { PageConfig } from '../shared/api'
 import type { SignInProblem } from './auth'
-import { limits, type AppEnv } from './env'
+import { isAdmin, limits, type AppEnv, type User } from './env'
 import { escapeHtml, PAGE_HEADERS } from './http'
 import { currentUser } from './session'
 
@@ -19,6 +19,18 @@ async function renderPage(c: Context<AppEnv>, file: string, values: Record<strin
   return new Response(html, { headers: PAGE_HEADERS })
 }
 
+function renderApp(c: Context<AppEnv>, user: User): Promise<Response> {
+  const { maxFilesPerBatch, maxFileBytes } = limits(c.env)
+  const config: PageConfig = {
+    ownerName: c.env.OWNER_NAME.trim(),
+    email: user.email,
+    isAdmin: isAdmin(c.env, user.email),
+    maxFilesPerBatch,
+    maxFileBytes,
+  }
+  return renderPage(c, '/app.html', { OWNER: config.ownerName, CONFIG: JSON.stringify(config) })
+}
+
 export const pages = new Hono<AppEnv>()
   .get('/', async (c) => {
     if (await currentUser(c)) return c.redirect('/app')
@@ -34,16 +46,14 @@ export const pages = new Hono<AppEnv>()
 
   .get('/app', async (c) => {
     const user = await currentUser(c)
-    if (!user) return c.redirect('/')
+    return user ? renderApp(c, user) : c.redirect('/')
+  })
 
-    const { maxFilesPerBatch, maxFileBytes } = limits(c.env)
-    const config: PageConfig = {
-      ownerName: c.env.OWNER_NAME.trim(),
-      email: user.email,
-      maxFilesPerBatch,
-      maxFileBytes,
-    }
-    return renderPage(c, '/app.html', { OWNER: config.ownerName, CONFIG: JSON.stringify(config) })
+  // The same page. The browser shows the admin view at this address.
+  .get('/admin', async (c) => {
+    const user = await currentUser(c)
+    if (!user) return c.redirect('/')
+    return isAdmin(c.env, user.email) ? renderApp(c, user) : c.redirect('/app')
   })
 
   .get('/landing.html', (c) => c.redirect('/'))

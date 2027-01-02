@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import type { FilesResponse, Folder, SentFile } from '../shared/api'
+import type { FilesResponse, Folder, Person, SentFile } from '../shared/api'
 import { config } from './config'
 import { clock, count, extension, kindOf, mayHavePreview, previewAddress } from './format'
 import { loadFiles, RequestError } from './transport'
@@ -50,14 +50,20 @@ const FolderIcon = () => (
   </svg>
 )
 
-function FolderList({ folders, onOpen }: { folders: Folder[]; onOpen: (folder: string) => void }) {
+interface FolderListProps {
+  folders: Folder[]
+  label?: string
+  onOpen: (folder: string) => void
+}
+
+export function FolderList({ folders, label = 'Folders', onOpen }: FolderListProps) {
   return (
-    <ul className="folders" aria-label="Folders">
+    <ul className="folders" aria-label={label}>
       {folders.map(({ name, count: files }) => (
         <li key={name}>
           <button type="button" className="folder" onClick={() => onOpen(name)}>
             <FolderIcon />
-            <span className="folder-name">{name}</span>
+            <span className="folder-name">{name || 'No folder'}</span>
             <span className="quiet">{files > 0 ? count(files, 'file') : 'Empty'}</span>
           </button>
         </li>
@@ -77,6 +83,8 @@ function withNewest(list: List | null, page: FilesResponse): List {
 }
 
 interface Props {
+  /** Whose files an admin is looking at. Left out for the person's own files. */
+  person?: Person
   /** The open folder, or empty for the files without one. Needs a new `key` when it changes. */
   folder: string
   folders: Folder[]
@@ -87,7 +95,9 @@ interface Props {
 }
 
 /** Newest first. Looks for new files when `version` changes. */
-export function Sent({ folder, folders, version, onOpenFolder, onFoldersLoaded, onSignedOut }: Props) {
+export function Sent({ person, folder, folders, version, onOpenFolder, onFoldersLoaded, onSignedOut }: Props) {
+  const personId = person?.id ?? null
+  const title = person?.email ?? 'Sent'
   const [list, setList] = useState<List | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [retries, setRetries] = useState(0)
@@ -97,7 +107,7 @@ export function Sent({ folder, folders, version, onOpenFolder, onFoldersLoaded, 
 
   const showProblem = useEffectEvent((error: unknown) => {
     if (error instanceof RequestError && error.code === 'signed-out') onSignedOut()
-    else setProblem('Your files couldn’t be loaded.')
+    else setProblem(`${person ? 'The' : 'Your'} files couldn’t be loaded.`)
   })
 
   const showNewest = useEffectEvent((page: FilesResponse) => {
@@ -108,21 +118,21 @@ export function Sent({ folder, folders, version, onOpenFolder, onFoldersLoaded, 
 
   useEffect(() => {
     const controller = new AbortController()
-    loadFiles(folder, null, controller.signal).then(
+    loadFiles(personId, folder, null, controller.signal).then(
       (page) => showNewest(page),
       (error: unknown) => {
         if (!controller.signal.aborted) showProblem(error)
       },
     )
     return () => controller.abort()
-  }, [folder, version, retries])
+  }, [personId, folder, version, retries])
 
   const cursor = list?.nextCursor ?? null
   const loadMore = useEffectEvent(async () => {
     if (!cursor || isLoading) return
     setIsLoading(true)
     try {
-      const page = await loadFiles(folder, cursor)
+      const page = await loadFiles(personId, folder, cursor)
       setList((current) =>
         current?.nextCursor === cursor
           ? { ...current, files: [...current.files, ...page.files], nextCursor: page.nextCursor }
@@ -156,7 +166,7 @@ export function Sent({ folder, folders, version, onOpenFolder, onFoldersLoaded, 
           {folder ? (
             <>
               <button type="button" className="crumb" onClick={() => onOpenFolder('')}>
-                Sent
+                {title}
               </button>
               <span className="crumb-line" aria-hidden="true">
                 /
@@ -164,16 +174,16 @@ export function Sent({ folder, folders, version, onOpenFolder, onFoldersLoaded, 
               {folder}
             </>
           ) : (
-            'Sent'
+            title
           )}
         </h2>
         {list && total > 0 && <span className="quiet">{count(total, 'file')}</span>}
       </div>
       {!folder && folders.length > 0 && <FolderList folders={folders} onOpen={onOpenFolder} />}
-      {list?.files.length === 0 && folder && (
+      {list?.files.length === 0 && folder && !person && (
         <p className="quiet">Files you send now go into this folder. It is saved with the first file.</p>
       )}
-      {list?.files.length === 0 && !folder && folders.length === 0 && (
+      {list?.files.length === 0 && !folder && folders.length === 0 && !person && (
         <p className="quiet">Files you send from {config.email} will appear here.</p>
       )}
       <ul className="grid">

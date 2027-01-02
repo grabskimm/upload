@@ -3,6 +3,7 @@
 A small website where people sign in with Google and send photos, videos and files to one person.
 
 - Any Google account can sign in. Each person sees only their own files.
+- Admins see everyone's folders and files at `/admin`. You [choose who they are](docs/runbook.md#everyday-use).
 - People can make folders and choose which one they send to.
 - The owner finds the files in an R2 bucket, in one folder per email address, with the sender's folders inside it.
 - Up to 500 files at a time and 2 GB per file. Uploads retry by themselves, and continue after a lost connection or a closed page.

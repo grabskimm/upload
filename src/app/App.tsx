@@ -1,14 +1,15 @@
 import { useSyncExternalStore } from 'react'
 import { config } from './config'
 import { FolderPicker } from './FolderPicker'
-import { forgetFolder, useFolders } from './folders'
+import { useFolders } from './folders'
 import { useKeepOpen } from './hooks'
+import { leave } from './leave'
 import { fingerprint, readPhotoDetails } from './photo'
 import { Picker } from './Picker'
 import { makePoster } from './poster'
 import { Progress } from './Progress'
 import { Sent } from './Sent'
-import { signOut, transport } from './transport'
+import { transport } from './transport'
 import { browserHost, Uploader } from './uploader'
 
 const uploader = new Uploader({
@@ -28,19 +29,16 @@ export function App() {
   const listVersion = isBusy ? Math.floor(snapshot.sentFiles / 10) : snapshot.sentFiles
   useKeepOpen(isBusy)
 
-  const leave = async () => {
-    await signOut().catch(() => undefined)
-    forgetFolder()
-    window.location.assign('/')
-  }
-
   return (
     <>
       <header className="top">
         <span className="wordmark">Upload</span>
-        <button type="button" onClick={() => void leave()}>
-          Sign out
-        </button>
+        <nav>
+          {config.isAdmin && <a href="/admin">All files</a>}
+          <button type="button" onClick={() => void leave()}>
+            Sign out
+          </button>
+        </nav>
       </header>
       <main>
         <div className="owner">

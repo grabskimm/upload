@@ -15,7 +15,8 @@ MAX_FILE_BYTES = "2147483648"
 USER_QUOTA_BYTES = "107374182400"
 # Also covers what the quota doesn't count: empty files, rows in the database and small preview pictures.
 MAX_FILES_PER_USER = "20000"
-# To limit who can sign in, store ALLOWED_EMAILS as a secret, not here. See docs/runbook.md.
+# ALLOWED_EMAILS (who can sign in) and ADMIN_EMAILS (who can see everyone's files) are secrets, not here.
+# See docs/runbook.md.
 
 [secrets]
 required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]
@@ -41,7 +42,7 @@ directory = "./dist"
 binding = "ASSETS"
 html_handling = "none"
 not_found_handling = "none"
-run_worker_first = ["/", "/app", "/landing.html", "/app.html", "/api/*", "/auth/*"]
+run_worker_first = ["/", "/app", "/admin", "/landing.html", "/app.html", "/api/*", "/auth/*"]
 
 [observability]
 enabled = true
